@@ -1,6 +1,8 @@
 # Dịch vụ báo cáo
 
-Report Service chạy độc lập ở `http://localhost:3003`. Database `report_service` dùng tài khoản `report_user`, nằm trên MySQL riêng ở cổng `3307`. Order Service tiếp tục chạy ở `3002` với database và tài khoản riêng. Hai tiến trình có thể khởi động, dừng và triển khai riêng.
+**Bổ sung bài 4:** `POST /reports/orders` và `POST /reports/products` ghi giao dịch từng đơn bằng `X-Report-Key`, dùng chung dữ liệu để tránh cộng trùng. Chạy lại `npm run report:db:init` để thêm bảng `report_events`. Hợp đồng POST, giao diện và Postman: [WORKFLOW.md](WORKFLOW.md). Các phần snapshot dưới đây vẫn áp dụng cho `PUT /report-data`.
+
+Report Service chạy độc lập ở `http://localhost:3003`. Database `report_service` dùng tài khoản `report_user`, nằm trên MySQL riêng ở cổng `3317`. Order Service tiếp tục chạy ở `3002` với database và tài khoản riêng. Hai tiến trình có thể khởi động, dừng và triển khai riêng.
 
 Report Service chỉ truy vấn database của mình. Dữ liệu sản phẩm và đơn hàng được gửi qua API HTTP dưới dạng snapshot; không JOIN hay kết nối vào database của dịch vụ khác. Đọc báo cáo dùng Bearer token được kiểm tra qua Auth Service. Ghi dữ liệu dùng khóa dịch vụ `X-Report-Key` riêng, không cho phép token người dùng ghi đè số liệu.
 
@@ -89,7 +91,7 @@ Hợp đồng đồng bộ:
 - Gửi lại cùng snapshot, cùng thời gian và nội dung chuẩn hóa trả `applied: false`. Snapshot cũ hoặc cùng thời gian nhưng khác dữ liệu trả `409`.
 - Báo cáo đọc trong transaction `REPEATABLE READ`, giữ metadata và số liệu thuộc cùng một snapshot khi có đồng bộ đồng thời.
 
-**Tích hợp với dịch vụ hiện có:** mã nguồn Order Service hiện chỉ lưu `unit_price`, chưa lưu giá vốn hay thời điểm hoàn thành riêng; Product Service chưa có trong repository. Vì vậy việc lấy dữ liệu tự động từ các dịch vụ nguồn chưa được cấu hình. Bên nguồn hoặc một tiến trình tích hợp cần bổ sung `unit_cost` chốt tại thời điểm bán và `completed_at`, rồi gửi snapshot đúng hợp đồng trên. Không thay `unit_cost` bằng giá nhập hiện tại vì sẽ làm thay đổi lợi nhuận lịch sử. API đồng bộ đã sẵn sàng nhận dữ liệu; file ví dụ giúp chạy thử độc lập.
+**Tích hợp với dịch vụ hiện có:** Order Service chỉ lưu `unit_price`, chưa lưu giá vốn hay thời điểm hoàn thành riêng; Product Service chưa có trong repository. Client bài 4 chụp giá vốn và thời điểm hoàn thành trong tiến độ cục bộ rồi gửi POST giao dịch. Với đồng bộ snapshot đầy đủ, bên nguồn vẫn cần cung cấp lịch sử `unit_cost` và `completed_at` đúng hợp đồng. Không thay giá vốn lịch sử bằng giá nhập hiện tại. Xem giới hạn lưu trữ phía client trong [WORKFLOW.md](WORKFLOW.md).
 
 ## Kiểm thử
 

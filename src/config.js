@@ -12,5 +12,8 @@ export const config = {
   },
   authVerifyUrl: process.env.AUTH_VERIFY_URL || 'http://localhost:3000/auth/verify',
   productServiceUrl: process.env.PRODUCT_SERVICE_URL || 'http://localhost:3001',
+  productStockField: process.env.PRODUCT_STOCK_FIELD || 'stock',
+  reportServiceUrl: process.env.REPORT_SERVICE_URL || 'http://localhost:3003',
+  reportIngestKey: process.env.REPORT_INGEST_KEY || '',
   timeout: Number(process.env.SERVICE_TIMEOUT_MS || 5000)
 };

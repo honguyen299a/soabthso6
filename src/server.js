@@ -6,9 +6,12 @@ import { pool } from './db.js';
 try {
   await pool.execute('SELECT 1');
   const app = createApp({ pool, clients: createClients(config) });
-  const server = app.listen(config.port, () => console.log(`Order Service: http://localhost:${config.port}`));
+  const server = app.listen(config.port);
+  server.once('listening', () => console.log(`Order Service: http://localhost:${config.port}`));
   server.on('error', async error => {
-    console.error('Không thể mở cổng:', error.code);
+    if (error.code === 'EADDRINUSE') {
+      console.error(`Cổng ${config.port} đang được dùng. Kiểm tra http://localhost:${config.port}/health — nếu order-service trả về ok thì không cần chạy lại.`);
+    } else console.error('Không thể mở cổng:', error.code);
     await pool.end();
     process.exitCode = 1;
   });

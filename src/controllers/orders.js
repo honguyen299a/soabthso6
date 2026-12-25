@@ -43,13 +43,14 @@ export function createControllers(pool, clients) {
     },
     async createOrder(req, res) {
       const { name, email } = customer(req.body);
-      if (!Array.isArray(req.body.items) || !req.body.items.length || req.body.items.length > 100) {
-        throw new HttpError(400, 'items phải có từ 1 đến 100 mặt hàng.');
+      const inputs = req.body.items ?? [];
+      if (!Array.isArray(inputs) || inputs.length > 100) {
+        throw new HttpError(400, 'items phải là mảng tối đa 100 mặt hàng.');
       }
       const seen = new Set();
       const prepared = [];
       let total = 0;
-      for (const input of req.body.items) {
+      for (const input of inputs) {
         objectBody(input);
         const productId = positiveInt(input.product_id, 'product_id');
         const quantity = positiveInt(input.quantity, 'quantity');
@@ -83,7 +84,7 @@ export function createControllers(pool, clients) {
         if (status === 'completed' && current.status === 'pending') {
           const [items] = await db.execute('SELECT * FROM order_items WHERE order_id = ?', [id]);
           if (!items.length) throw new HttpError(409, 'Không thể hoàn thành đơn hàng trống.');
-          for (const row of items) await clients.product(row.product_id, row.quantity, req.headers.authorization);
+          // Tồn kho đã được trừ ở bước mua hàng; không kiểm tra lại lượng còn lại.
         }
         await db.execute('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
         return detail(db, id);

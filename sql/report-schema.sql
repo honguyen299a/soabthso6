@@ -38,3 +38,9 @@ CREATE TABLE IF NOT EXISTS report_items (
   CHECK (unit_price >= 0),
   CHECK (unit_cost >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS report_events (
+  order_id INT NOT NULL PRIMARY KEY,
+  content_hash CHAR(64) NOT NULL,
+  FOREIGN KEY (order_id) REFERENCES report_orders(order_id) ON DELETE CASCADE
+) ENGINE=InnoDB;

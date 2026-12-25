@@ -1,10 +1,16 @@
 import express from 'express';
 import { createControllers } from './controllers/orders.js';
+import { fileURLToPath } from 'node:url';
+import { storefrontRouter } from './storefront.js';
+import { config as defaultConfig } from './config.js';
 
-export function createApp({ pool, clients }) {
+export function createApp({ pool, clients, config = defaultConfig, fetchFn }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '128kb' }));
+  app.get('/client-config', (req, res) => res.json({ stockField: config.productStockField }));
+  app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+  app.use('/api', storefrontRouter({ pool, clients, config, fetchFn }));
   app.get('/health', async (req, res) => {
     await pool.execute('SELECT 1');
     res.json({ status: 'ok', service: 'order-service' });

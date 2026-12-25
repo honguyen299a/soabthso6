@@ -1,5 +1,7 @@
 # Dịch vụ quản lý đơn hàng — Node.js + MySQL
 
+**Bài thực hành 4:** đã bổ sung giao diện mua hàng tại `http://localhost:3002`, proxy cập nhật kho, POST báo cáo và bộ Postman. Xem [hướng dẫn quy trình đầy đủ](WORKFLOW.md) và import [Postman collection](sales-workflow.postman_collection.json).
+
 Dự án có thêm **Report Service độc lập ở cổng 3003, database riêng `report_service`**: xem [hướng dẫn dịch vụ báo cáo](REPORT-SERVICE.md) để chạy và sử dụng API thống kê tồn kho, hàng bán, doanh thu, chi phí và lợi nhuận theo sản phẩm/đơn hàng.
 
 Order Service độc lập tại **http://localhost:3002**, database MySQL riêng `order_service`. Dùng Node.js 22+, Express 5, mysql2 và MySQL 8.0.16+ (khuyến nghị 8.4). Không truy vấn database của Auth Service hoặc Product Service.
@@ -21,7 +23,7 @@ npm run db:init
 npm start
 ```
 
-Compose tạo database, tài khoản và schema khi volume được khởi tạo lần đầu. `db:init` cũng có thể chạy lại để tạo các bảng còn thiếu; không phải công cụ migration cho schema đã thay đổi. Nếu cổng 3306 đang được dùng, đổi cổng bên trái trong Compose và `DB_PORT` trong `.env`.
+Compose tạo database, tài khoản và schema khi volume được khởi tạo lần đầu. `db:init` cũng có thể chạy lại để tạo các bảng còn thiếu; không phải công cụ migration cho schema đã thay đổi. Docker Compose dùng cổng 3316 cho đơn hàng và 3317 cho báo cáo. Có thể đổi DB_PORT và REPORT_DB_PORT trong .env rồi chạy lại docker compose up -d --wait.
 
 **Cách 2 — MySQL có sẵn:** chạy SQL sau bằng tài khoản quản trị, rồi chỉnh thông tin kết nối trong `.env`:
 
@@ -66,7 +68,7 @@ Gọi `GET /products/:id` với cùng Bearer token, ví dụ phản hồi:
 
 Hỗ trợ `quantity` thay `stock`, envelope `{ "data": ... }` hoặc `{ "product": ... }`. Tên và giá lấy từ service, bỏ qua giá/tổng tiền do client gửi lên. Nếu cấu trúc thực tế khác, sửa adapter `product` trong `src/clients.js`. Timeout mỗi request mặc định 5 giây.
 
-**Phạm vi tồn kho:** kiểm tra khi tạo đơn, thêm/sửa mặt hàng và chuyển sang `completed`. API sản phẩm hiện chưa được cung cấp nên service chỉ đọc tồn kho, chưa giữ chỗ hay trừ/hoàn kho. Hai đơn đồng thời vẫn có thể cùng vượt qua kiểm tra. Để bảo đảm không bán vượt kho, cần Product Service cung cấp thao tác reserve/commit/release nguyên tử và cơ chế Saga/idempotency giữa các service.
+**Phạm vi tồn kho:** kiểm tra khi tạo đơn có items hoặc thêm/sửa mặt hàng. Client bài 4 trừ kho qua PUT Product Service sau khi thêm hết mặt hàng; hoàn tất đơn không kiểm tra lại lượng kho còn lại. CRUD đơn hàng riêng lẻ không tự trừ/hoàn kho. Hai client đồng thời vẫn có thể xung đột vì API kho là GET rồi PUT; xem giới hạn và cách đối soát trong [WORKFLOW.md](WORKFLOW.md).
 
 ## REST API
 
@@ -102,7 +104,7 @@ Content-Type: application/json
 }
 ```
 
-Đơn mới mặc định `pending`. Cần 1–100 mặt hàng, mỗi sản phẩm xuất hiện một lần. Muốn thêm số lượng sản phẩm đã có, dùng PUT mặt hàng.
+Đơn mới mặc định `pending`. Có thể bỏ `items` hoặc gửi mảng rỗng để tạo đơn trước, rồi thêm qua `POST /order_items`. Khi có items, tối đa 100 mặt hàng, mỗi sản phẩm xuất hiện một lần. Muốn thêm số lượng sản phẩm đã có, dùng PUT mặt hàng.
 
 ### Cập nhật trạng thái
 

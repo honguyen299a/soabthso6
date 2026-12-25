@@ -19,6 +19,33 @@ function salesFilter(period, alias = 'o') {
 
 export function createReportRepository(pool) {
   return {
+    async recordSale(data) {
+      const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
+      const order = data.orders[0];
+      return transaction(pool, async db => {
+        await db.execute('SELECT id FROM report_snapshot WHERE id = 1 FOR UPDATE');
+        const [[existing]] = await db.execute('SELECT content_hash FROM report_events WHERE order_id = ?', [order.order_id]);
+        if (existing) {
+          if (existing.content_hash !== hash) throw new HttpError(409, 'Đơn đã có báo cáo với nội dung khác.');
+          return { applied: false, order_id: order.order_id };
+        }
+        const [[found]] = await db.execute('SELECT order_id FROM report_orders WHERE order_id = ?', [order.order_id]);
+        if (found) throw new HttpError(409, 'Đơn đã tồn tại trong snapshot; không ghi đè lịch sử.');
+        await db.execute('INSERT INTO report_orders (order_id, status, created_at, completed_at) VALUES (?, ?, ?, ?)',
+          [order.order_id, order.status, order.created_at, order.completed_at]);
+        for (const item of order.items) {
+          await db.execute('INSERT INTO report_items (order_id, product_id, product_name, quantity, unit_price, unit_cost) VALUES (?, ?, ?, ?, ?, ?)',
+            [order.order_id, item.product_id, item.product_name, item.quantity, item.unit_price, item.unit_cost]);
+        }
+        for (const p of data.products) {
+          await db.execute('INSERT INTO report_products (product_id, product_name, stock) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE product_name = VALUES(product_name), stock = VALUES(stock)',
+            [p.product_id, p.product_name, p.stock]);
+        }
+        await db.execute('INSERT INTO report_events (order_id, content_hash) VALUES (?, ?)', [order.order_id, hash]);
+        await db.execute('UPDATE report_snapshot SET captured_at = UTC_TIMESTAMP(3), content_hash = NULL WHERE id = 1');
+        return { applied: true, order_id: order.order_id };
+      });
+    },
     async replace(data) {
       const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
       return transaction(pool, async db => {

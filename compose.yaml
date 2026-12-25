@@ -7,7 +7,7 @@ services:
       MYSQL_USER: order_user
       MYSQL_PASSWORD: order_password
     ports:
-      - "3306:3306"
+      - "127.0.0.1:${DB_PORT:-3316}:3306"
     volumes:
       - order_mysql:/var/lib/mysql
       - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -24,7 +24,7 @@ services:
       MYSQL_USER: report_user
       MYSQL_PASSWORD: report_password
     ports:
-      - "3307:3306"
+      - "127.0.0.1:${REPORT_DB_PORT:-3317}:3306"
     volumes:
       - report_mysql:/var/lib/mysql
       - ./sql/report-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro

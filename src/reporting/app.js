@@ -2,12 +2,22 @@ import express from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { HttpError } from '../errors.js';
 import { idParam } from '../validation.js';
-import { snapshot, period } from './validation.js';
+import { snapshot, period, sale } from './validation.js';
 import { createReportRepository } from './repository.js';
 
 export function createReportApp({ pool, clients, ingestKey, repository = createReportRepository(pool) }) {
   const app = express();
   app.disable('x-powered-by');
+  for (const kind of ['orders', 'products']) {
+    app.post(`/reports/${kind}`, (req, res, next) => {
+      if (!ingestKey) throw new HttpError(503, 'Chưa cấu hình REPORT_INGEST_KEY.');
+      const digest = value => createHash('sha256').update(value).digest();
+      if (!timingSafeEqual(digest(req.get('X-Report-Key') || ''), digest(ingestKey))) throw new HttpError(401, 'Khóa đồng bộ không hợp lệ.');
+      next();
+    }, express.json({ limit: '128kb' }), async (req, res) => {
+      res.status(200).json({ data: await repository.recordSale(sale(req.body)) });
+    });
+  }
   app.get('/health', async (req, res) => {
     await pool.execute('SELECT 1');
     res.json({ status: 'ok', service: 'report-service' });

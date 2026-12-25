@@ -84,3 +84,20 @@ export function period(query) {
   if (result.from && result.to && result.from > result.to) throw new HttpError(400, 'from phải nhỏ hơn hoặc bằng to.');
   return result;
 }
+
+// revenue và cost trong đề bài là đơn giá, không phải tổng của dòng.
+export function sale(body) {
+  objectBody(body);
+  if (!Array.isArray(body.items) || !body.items.length) throw new HttpError(400, 'items phải có ít nhất một sản phẩm.');
+  body.items.forEach(objectBody);
+  const data = snapshot({
+    captured_at: body.completed_at,
+    products: body.items.map(row => ({ product_id: row.product_id, product_name: row.product_name, stock: row.stock })),
+    orders: [{ order_id: body.order_id, status: 'completed', created_at: body.created_at,
+      completed_at: body.completed_at, items: body.items.map(row => ({
+        product_id: row.product_id, product_name: row.product_name, quantity: row.total_sold,
+        unit_price: row.revenue, unit_cost: row.cost
+      })) }]
+  });
+  return data;
+}
